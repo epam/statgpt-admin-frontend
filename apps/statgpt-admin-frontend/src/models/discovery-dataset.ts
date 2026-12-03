@@ -83,9 +83,19 @@ export interface DiscoveryDatasetStats {
   byAgency: Record<string, number>;
 }
 
+export enum DiscoveryExportFormat {
+  Excel = 'xlsx',
+  Csv = 'csv',
+}
+
 export enum DiscoveryUploadMode {
   Upsert = 'upsert',
   Replace = 'replace',
+}
+
+export interface DiscoveryUploadFileSummary {
+  file: string;
+  rowsRead: number;
 }
 
 export interface DiscoveryUploadSummary {
@@ -94,10 +104,12 @@ export interface DiscoveryUploadSummary {
   unchanged: number;
   deleted: number;
   rowsRead: number;
+  files: DiscoveryUploadFileSummary[];
 }
 
 export interface DiscoveryPayloadProblem {
   message: string;
+  file?: string;
   field?: string;
   index?: number;
   row?: number;
