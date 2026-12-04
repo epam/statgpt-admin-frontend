@@ -23,7 +23,6 @@ export function mapDiscoveryDatasetsRequestToQueryString(
 }
 
 export interface DiscoveryDatasetsExportOptions {
-  channelId: string;
   format: DiscoveryExportFormat;
   includeValidation: boolean;
   ids: number[];
@@ -34,12 +33,11 @@ export interface DiscoveryDatasetsExportOptions {
 }
 
 /**
- * Builds the BFF URL that downloads the channel's Grade C datasets. Selected
- * ids replace the grid filters because the backend answers 422 when both are sent.
+ * Builds the query string of the export prepare call. Selected ids replace the
+ * grid filters because the backend answers 422 when both are sent.
  * @param options - export format, validation flag, selected ids and active grid filters
  */
-export function buildDiscoveryDatasetsExportUrl({
-  channelId,
+export function buildDiscoveryDatasetsExportQuery({
   format,
   includeValidation,
   ids,
@@ -58,5 +56,22 @@ export function buildDiscoveryDatasetsExportUrl({
     });
   }
 
-  return `/api/v1/channels/${channelId}/discovery-datasets/export?${searchParams}`;
+  return searchParams.toString();
 }
+
+/**
+ * BFF URL of the export prepare call.
+ * @param channelId - channel id
+ */
+export const discoveryDatasetsExportsUrl = (channelId: string): string =>
+  `/api/v1/channels/${channelId}/discovery-datasets/exports`;
+
+/**
+ * BFF URL that downloads a prepared export snapshot.
+ * @param channelId - channel id
+ * @param downloadId - id returned by the prepare call
+ */
+export const discoveryDatasetsExportDownloadUrl = (
+  channelId: string,
+  downloadId: string,
+): string => `${discoveryDatasetsExportsUrl(channelId)}/${downloadId}/download`;

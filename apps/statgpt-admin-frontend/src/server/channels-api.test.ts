@@ -36,28 +36,36 @@ describe('ChannelsApi.triggerDiscoveryIndexingJob', () => {
   });
 });
 
-describe('ChannelsApi.exportChannelDiscoveryDatasets', () => {
+describe('ChannelsApi.prepareChannelDiscoveryDatasetsExport', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  const exportUrl = (
-    params?: Parameters<ChannelsApi['exportChannelDiscoveryDatasets']>[2],
+  const prepare = (
+    params?: Parameters<
+      ChannelsApi['prepareChannelDiscoveryDatasetsExport']
+    >[2],
   ) => {
-    const stream = jest
-      .spyOn(
-        ChannelsApi.prototype as unknown as {
-          streamRequest: (url: string) => unknown;
-        },
-        'streamRequest',
-      )
-      .mockReturnValue({});
+    const post = jest
+      .spyOn(ChannelsApi.prototype, 'post')
+      .mockResolvedValue({ ok: true, data: {} } as never);
 
-    new ChannelsApi().exportChannelDiscoveryDatasets('7', null, params);
+    new ChannelsApi().prepareChannelDiscoveryDatasetsExport('7', null, params);
 
-    return stream.mock.calls[0][0] as string;
+    return post;
   };
 
-  it('sends no query when nothing is requested', () => {
-    expect(exportUrl()).toMatch(/channels\/7\/discovery-datasets\/export$/);
+  const exportUrl = (
+    params?: Parameters<
+      ChannelsApi['prepareChannelDiscoveryDatasetsExport']
+    >[2],
+  ) => prepare(params).mock.calls[0][0] as string;
+
+  it('posts to the exports endpoint and sends no query when nothing is requested', () => {
+    const post = prepare();
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][0]).toMatch(
+      /channels\/7\/discovery-datasets\/exports$/,
+    );
   });
 
   it('passes the filters through', () => {
@@ -68,19 +76,40 @@ describe('ChannelsApi.exportChannelDiscoveryDatasets', () => {
     });
 
     expect(url).toMatch(
-      /\?agency=World\+Bank&validation_status=INVALID&indexing_status=NEW$/,
+      /\/exports\?agency=World\+Bank&validation_status=INVALID&indexing_status=NEW$/,
     );
   });
 
   it('passes the format and the validation flag through', () => {
     const url = exportUrl({ format: 'xlsx', include_validation: 'true' });
 
-    expect(url).toMatch(/\?format=xlsx&include_validation=true$/);
+    expect(url).toMatch(/\/exports\?format=xlsx&include_validation=true$/);
   });
 
   it('sends one id parameter per selected id', () => {
     const url = exportUrl({ ids: ['3', '5', '8'] });
 
-    expect(url).toMatch(/\?id=3&id=5&id=8$/);
+    expect(url).toMatch(/\/exports\?id=3&id=5&id=8$/);
+  });
+});
+
+describe('ChannelsApi.downloadChannelDiscoveryDatasetsExport', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('streams the prepared snapshot of the given download id', () => {
+    const stream = jest
+      .spyOn(
+        ChannelsApi.prototype as unknown as {
+          streamRequest: (url: string) => unknown;
+        },
+        'streamRequest',
+      )
+      .mockReturnValue({});
+
+    new ChannelsApi().downloadChannelDiscoveryDatasetsExport('7', 'abc', null);
+
+    expect(stream.mock.calls[0][0] as string).toMatch(
+      /channels\/7\/discovery-datasets\/exports\/abc\/download$/,
+    );
   });
 });

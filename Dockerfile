@@ -3,7 +3,9 @@ FROM node:24.22.1-alpine3.24 AS base
 # zlib 1.3.2-r0 in the base image is affected by CVE-2026-85091; 1.3.2-r1 is patched.
 # libcrypto3/libssl3 3.5.9-r0 are affected by CVE-2026-107496, CVE-2026-95691,
 # CVE-2026-95692, CVE-2026-88822, CVE-2026-88823; 3.5.9-r1 is patched.
-RUN apk upgrade --no-cache zlib libcrypto3 libssl3
+# busybox, busybox-binsh and ssl_client 1.37.0-r31 are affected by CVE-2026-140044;
+# 1.37.0-r32 is patched.
+RUN apk upgrade --no-cache zlib libcrypto3 libssl3 busybox busybox-binsh ssl_client
 
 FROM base AS deps
 WORKDIR /app

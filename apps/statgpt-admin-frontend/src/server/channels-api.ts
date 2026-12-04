@@ -57,9 +57,15 @@ export const CHANNEL_DISCOVERY_DATASETS_STATS_URL = (
   id?: string | number,
 ): string => `${CHANNEL_DISCOVERY_DATASETS_URL(id)}/stats`;
 
-export const CHANNEL_DISCOVERY_DATASETS_EXPORT_URL = (
+export const CHANNEL_DISCOVERY_DATASETS_EXPORTS_URL = (
   id?: string | number,
-): string => `${CHANNEL_DISCOVERY_DATASETS_URL(id)}/export`;
+): string => `${CHANNEL_DISCOVERY_DATASETS_URL(id)}/exports`;
+
+export const CHANNEL_DISCOVERY_DATASETS_EXPORT_DOWNLOAD_URL = (
+  id: string | number,
+  downloadId: string,
+): string =>
+  `${CHANNEL_DISCOVERY_DATASETS_EXPORTS_URL(id)}/${downloadId}/download`;
 
 export const CHANNEL_DISCOVERY_INDEXING_JOBS_URL = (
   id?: string | number,
@@ -451,7 +457,13 @@ export class ChannelsApi extends BaseApi {
     return this.get(CHANNEL_DISCOVERY_DATASETS_STATS_URL(id), token);
   }
 
-  exportChannelDiscoveryDatasets(
+  /**
+   * Prepares a stored export snapshot of the channel's Grade C datasets.
+   * @param id - channel id
+   * @param token - request JWT
+   * @param params - format, validation flag, selected ids and grid filters
+   */
+  prepareChannelDiscoveryDatasetsExport(
     id: string,
     token: JWT | null,
     params?: {
@@ -462,7 +474,7 @@ export class ChannelsApi extends BaseApi {
       include_validation?: string;
       ids?: string[];
     },
-  ) {
+  ): Promise<ApiResult<{ id: string; expires_at: string }>> {
     const { ids = [], ...scalars } = params ?? {};
     const searchParams = new URLSearchParams();
     Object.entries(scalars).forEach(([key, value]) => {
@@ -470,9 +482,32 @@ export class ChannelsApi extends BaseApi {
     });
     ids.forEach((itemId) => searchParams.append('id', itemId));
 
-    const url = CHANNEL_DISCOVERY_DATASETS_EXPORT_URL(id);
+    const url = CHANNEL_DISCOVERY_DATASETS_EXPORTS_URL(id);
     const query = searchParams.toString();
-    return this.streamRequest(query ? `${url}?${query}` : url, token);
+    return this.post(
+      query ? `${url}?${query}` : url,
+      undefined as unknown as object,
+      void 0,
+      void 0,
+      token,
+    );
+  }
+
+  /**
+   * Streams a previously prepared export snapshot.
+   * @param id - channel id
+   * @param downloadId - id returned by the prepare call
+   * @param token - request JWT
+   */
+  downloadChannelDiscoveryDatasetsExport(
+    id: string,
+    downloadId: string,
+    token: JWT | null,
+  ) {
+    return this.streamRequest(
+      CHANNEL_DISCOVERY_DATASETS_EXPORT_DOWNLOAD_URL(id, downloadId),
+      token,
+    );
   }
 
   uploadChannelDiscoveryDatasets(

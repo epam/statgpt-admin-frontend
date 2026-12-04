@@ -31,7 +31,11 @@ import {
   DiscoveryDatasetStats,
 } from '@/src/models/discovery-dataset';
 import { RequestData } from '@/src/models/request-data';
-import { sendDeleteRequest, sendGetRequest } from '@/src/server/api';
+import {
+  sendDeleteRequest,
+  sendGetRequest,
+  sendPostRequest,
+} from '@/src/server/api';
 import {
   CHANNEL_DISCOVERY_DATASETS_BULK_URL,
   DISCOVERY_DATASET_ID_URL,
@@ -47,10 +51,13 @@ import {
   pruneStaleEnumFilters,
 } from '@/src/utils/client/grid';
 import {
-  buildDiscoveryDatasetsExportUrl,
+  buildDiscoveryDatasetsExportQuery,
+  discoveryDatasetsExportDownloadUrl,
+  discoveryDatasetsExportsUrl,
   DiscoveryDatasetsRequestModel,
   mapDiscoveryDatasetsRequestToQueryString,
 } from '@/src/utils/discovery-datasets';
+import { downloadBlob } from '@/src/utils/download-blob';
 import { ExportModal, ExportOptions } from './ExportModal/ExportModal';
 import { UploadModal } from './UploadModal/UploadModal';
 import { ReindexConfirmDialog } from './ReindexConfirmDialog/ReindexConfirmDialog';
@@ -64,15 +71,6 @@ const REINDEX_SELECTION_REASON =
 /** The backend rejects an export that selects more than this many ids. */
 const MAX_EXPORT_SELECTION = 500;
 const EXPORT_SELECTION_LIMIT_REASON = `At most ${MAX_EXPORT_SELECTION} selected datasets can be exported. Deselect some rows to export.`;
-
-/**
- * Starts the browser download of an export URL in a new tab. Kept as the single
- * place that triggers the download.
- * @param url - BFF export URL
- */
-const downloadExport = (url: string) => {
-  window.open(url, '_blank', 'noopener');
-};
 
 interface Props {
   selectedChannelId: string;
@@ -151,12 +149,12 @@ export const DiscoveryDatasetsView: FC<Props> = ({ selectedChannelId }) => {
 
   /**
    * Shows a persistent loading toast until the request settles, so the user
-   * sees that a delete is running while the grid still holds the old rows.
+   * sees that a delete or export is running.
    * @param title - loading toast title
    * @param description - loading toast description
-   * @param request - pending delete request
+   * @param request - pending request
    */
-  const withDeleteProgress = useCallback(
+  const withProgress = useCallback(
     <R,>(title: string, description: string, request: Promise<R>) => {
       const toastId = showNotification({
         type: NotificationType.loading,
@@ -171,7 +169,7 @@ export const DiscoveryDatasetsView: FC<Props> = ({ selectedChannelId }) => {
 
   const deleteSelected = useCallback(() => {
     setIsMutating(true);
-    withDeleteProgress(
+    withProgress(
       'Deleting selected Grade C datasets',
       `Deleting ${selectedIds.length} selected Grade C dataset record${selectedIds.length === 1 ? '' : 's'}.`,
       withNotification(
@@ -196,11 +194,11 @@ export const DiscoveryDatasetsView: FC<Props> = ({ selectedChannelId }) => {
         }
       })
       .finally(() => setIsMutating(false));
-  }, [withNotification, withDeleteProgress, selectedIds, showNotification]);
+  }, [withNotification, withProgress, selectedIds, showNotification]);
 
   const clearAllDatasets = useCallback(() => {
     setIsMutating(true);
-    withDeleteProgress(
+    withProgress(
       'Clearing Grade C datasets',
       'Deleting all Grade C dataset records for this channel. This may take a few seconds.',
       withNotification(
@@ -223,16 +221,11 @@ export const DiscoveryDatasetsView: FC<Props> = ({ selectedChannelId }) => {
         }
       })
       .finally(() => setIsMutating(false));
-  }, [
-    withNotification,
-    withDeleteProgress,
-    selectedChannelId,
-    showNotification,
-  ]);
+  }, [withNotification, withProgress, selectedChannelId, showNotification]);
 
   const deleteRow = useCallback(
     (id: number) => {
-      withDeleteProgress(
+      withProgress(
         'Deleting Grade C dataset',
         'Deleting 1 Grade C dataset record.',
         withNotification(
@@ -250,7 +243,7 @@ export const DiscoveryDatasetsView: FC<Props> = ({ selectedChannelId }) => {
         }
       });
     },
-    [withNotification, withDeleteProgress, showNotification],
+    [withNotification, withProgress, showNotification],
   );
 
   const columns = useMemo(
@@ -347,17 +340,60 @@ export const DiscoveryDatasetsView: FC<Props> = ({ selectedChannelId }) => {
 
   const exportDatasets = useCallback(
     ({ format, includeValidation }: ExportOptions) => {
-      downloadExport(
-        buildDiscoveryDatasetsExportUrl({
-          channelId: selectedChannelId,
-          format,
-          includeValidation,
-          ids: selectedIds,
-          filters: currentFiltersRef.current,
-        }),
-      );
+      const errorTitle = 'Failed to Export Grade C Datasets';
+      const query = buildDiscoveryDatasetsExportQuery({
+        format,
+        includeValidation,
+        ids: selectedIds,
+        filters: currentFiltersRef.current,
+      });
+
+      const run = async () => {
+        const prepared = await withNotification(
+          sendPostRequest<object, { id: string }>(
+            `${discoveryDatasetsExportsUrl(selectedChannelId)}?${query}`,
+          ),
+          errorTitle,
+        );
+        if (!prepared.ok) return false;
+
+        const downloaded = await withNotification(
+          downloadBlob(
+            discoveryDatasetsExportDownloadUrl(
+              selectedChannelId,
+              prepared.data.id,
+            ),
+            `discovery_datasets.${format}`,
+          ),
+          errorTitle,
+        );
+        return downloaded.ok;
+      };
+
+      setIsMutating(true);
+      withProgress(
+        'Exporting Grade C datasets',
+        'Preparing the file. This may take a few seconds.',
+        run(),
+      )
+        .then((succeeded) => {
+          if (succeeded) {
+            showNotification({
+              type: NotificationType.success,
+              title: 'Grade C Datasets Exported',
+              description: 'The export file has been downloaded.',
+            });
+          }
+        })
+        .finally(() => setIsMutating(false));
     },
-    [selectedChannelId, selectedIds],
+    [
+      selectedChannelId,
+      selectedIds,
+      withNotification,
+      withProgress,
+      showNotification,
+    ],
   );
 
   const busyReason =
