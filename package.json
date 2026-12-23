@@ -81,13 +81,26 @@
     "react-dom": "19.2.8",
     "glob": "14.0.6",
     "js-yaml": "4.3.2",
-    "minimatch": "11.0.9",
+    "minimatch": "11.0.10",
     "picomatch": "4.0.4",
     "dompurify@^3.0.0": "3.5.0",
     "postcss": "8.5.26",
     "smol-toml@^1.0.0": "1.9.1",
     "undici@^7.0.0": "7.30.1",
-    "postcss-selector-parser": "7.1.6"
+    "postcss-selector-parser": "7.1.8",
+    "vite": "8.3.7",
+    "ws": "8.23.0",
+    "jsdom": {
+      "parse5": "8.1.1"
+    },
+    "@types/jsdom": {
+      "parse5": "8.1.1"
+    },
+    "domutils": "4.1.0",
+    "css-what": "8.1.0",
+    "semver@^6.0.0": "6.3.2",
+    "semver@^7.0.0": "7.8.6",
+    "terser": "5.51.3"
   },
   "engines": {
     "node": ">=24.22.1",
